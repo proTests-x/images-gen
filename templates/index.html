@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0a0a0b">
+    <title>Lumina — Estudio de imagen local</title>
+    <meta
+      name="description"
+      content="Generacion fotografica local acelerada por GPU con cuatro propuestas por prompt."
+    >
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+  </head>
+  <body>
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Ir al inicio">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Lumina</span>
+      </a>
+      <div class="gpu-pill" id="gpuPill" role="status">
+        <span class="status-dot"></span>
+        <span id="gpuLabel">Comprobando GPU</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="mainTitle">
+        <p class="eyebrow">Estudio fotografico local</p>
+        <h1 id="mainTitle">Una idea.<br><span>Cuatro miradas.</span></h1>
+        <p class="intro-copy">
+          Describe la escena en espanol. El estudio la traduce, la optimiza y crea
+          cuatro interpretaciones para que elijas la mejor.
+        </p>
+      </section>
+
+      <section class="composer" aria-label="Generador de imagenes">
+        <form id="generationForm">
+          <label class="prompt-label" for="prompt">Describe lo que imaginas</label>
+          <div class="prompt-shell">
+            <textarea
+              id="prompt"
+              name="prompt"
+              maxlength="800"
+              rows="5"
+              required
+              placeholder="Por ejemplo: retrato cercano de una astronauta peruana al amanecer, luz suave entrando por la ventana, mirada serena..."
+            ></textarea>
+            <div class="prompt-footer">
+              <span id="characterCount">0 / 800</span>
+              <button class="generate-button" id="generateButton" type="submit">
+                <span class="button-label">Crear 4 imagenes</span>
+                <span class="button-arrow" aria-hidden="true">&#8599;</span>
+              </button>
+            </div>
+          </div>
+
+          <details class="advanced">
+            <summary>Ajustes de imagen</summary>
+            <div class="settings-grid">
+              <label>
+                <span>Formato</span>
+                <select id="resolution" name="resolution">
+                  <option value="640x640" selected>Cuadrado · 640 × 640</option>
+                  <option value="512x512">Cuadrado rapido · 512 × 512</option>
+                  <option value="512x768">Retrato · 512 × 768</option>
+                  <option value="768x512">Paisaje · 768 × 512</option>
+                </select>
+              </label>
+              <label>
+                <span>Pasos <output id="stepsValue">{{ defaults.steps }}</output></span>
+                <input
+                  id="steps"
+                  name="steps"
+                  type="range"
+                  min="18"
+                  max="40"
+                  value="{{ defaults.steps }}"
+                >
+              </label>
+              <label>
+                <span>Fidelidad al prompt <output id="guidanceValue">{{ defaults.guidance }}</output></span>
+                <input
+                  id="guidance"
+                  name="guidance"
+                  type="range"
+                  min="3"
+                  max="12"
+                  step="0.5"
+                  value="{{ defaults.guidance }}"
+                >
+              </label>
+            </div>
+          </details>
+        </form>
+      </section>
+
+      <section class="process-panel hidden" id="processPanel" aria-live="polite">
+        <div class="process-copy">
+          <div class="spinner" aria-hidden="true"></div>
+          <div>
+            <p class="process-title" id="processTitle">Preparando el estudio</p>
+            <p class="process-detail" id="processDetail">
+              La primera ejecucion descarga los modelos y puede tardar varios minutos.
+            </p>
+          </div>
+          <span class="timer" id="timer">00:00</span>
+        </div>
+        <div class="progress-track"><span id="progressBar"></span></div>
+      </section>
+
+      <section class="results hidden" id="results" aria-labelledby="resultsTitle">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Tu serie</p>
+            <h2 id="resultsTitle">Elige la que se siente correcta</h2>
+          </div>
+          <p class="translated" id="translatedPrompt"></p>
+        </div>
+        <div class="image-grid" id="imageGrid"></div>
+        <div class="learning-bar" id="learningBar">
+          <div>
+            <p id="selectionTitle">Selecciona una propuesta</p>
+            <span id="selectionHelp">Tu eleccion mejora el perfil de las siguientes generaciones.</span>
+          </div>
+          <button class="learn-button" id="learnButton" type="button" disabled>
+            Elegir y aprender
+          </button>
+        </div>
+      </section>
+
+      <section class="learning-summary" aria-label="Aprendizaje acumulado">
+        <div>
+          <p class="eyebrow">Memoria local</p>
+          <h2>El estudio aprende tu gusto.</h2>
+        </div>
+        <p>
+          Cada imagen elegida refuerza su tratamiento visual. Los datos permanecen
+          en este equipo y se guardan como pares elegido/rechazado.
+        </p>
+        <div class="choice-count">
+          <strong id="choiceCount">0</strong>
+          <span>elecciones aprendidas</span>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Lumina / GPU local</span>
+      <span>Realistic Vision · ES → EN</span>
+    </footer>
+
+    <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+
+    <dialog id="previewDialog">
+      <button class="dialog-close" id="dialogClose" type="button" aria-label="Cerrar">×</button>
+      <img id="dialogImage" alt="Vista ampliada de la propuesta">
+      <div class="dialog-meta">
+        <strong id="dialogProfile"></strong>
+        <a id="dialogDownload" download>Descargar PNG</a>
+      </div>
+    </dialog>
+  </body>
+</html>
